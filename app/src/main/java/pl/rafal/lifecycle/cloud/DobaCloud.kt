@@ -89,6 +89,7 @@ object DobaCloud : KoofrApp {
             "kreska" to "Kreska (udostępnione liczniki)",
             "polar-ekg" to "Polar EKG (epizody AF)",
             "rytm-snu-rytm" to "Rytm Snu (nieregularny rytm z opaski)",
+            "forma-rytm" to "Forma (ostrzeżenia o rytmie serca w treningu)",
         )
 
         override suspend fun import(ctx: Context, name: String, data: ByteArray) {

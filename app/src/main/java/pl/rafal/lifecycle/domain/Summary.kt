@@ -270,7 +270,7 @@ object Summaries {
             sections += SumSection("Telefon", "phone_android", 0xFF5856D6, rows)
         }
 
-        // --- Z moich aplikacji (Rytm Snu, Polar EKG, Dziennik talerza, Teczka, Portfel)
+        // --- Z moich aplikacji (Rytm Snu, Polar EKG, Dziennik talerza, Forma, Teczka, Portfel)
         run {
             val f = AppFactors.load(ctx)
             fun daysIn(src: String, a: LocalDate, b: LocalDate) =
@@ -309,6 +309,11 @@ object Summaries {
                 rows += SumRow("Napady AF (Polar EKG)", if (afCur.isEmpty()) "brak" else "${afCur.size} · ${Fmt.durationShort(min * 60_000)}",
                     if (afPrev.isEmpty() && afCur.isEmpty()) null else "${afPrev.size} tydzień wcześniej".takeIf { p.type == PeriodType.WEEK },
                     afCur.size <= afPrev.size, "heart", 0xFFFF2D55.toInt())
+            }
+            // ostrzeżenia o rytmie serca w treningach (Forma)
+            val fr = ext.filter { it.source == ExchangeImport.SRC_FORMA_RHYTHM && it.type == "af" && it.start >= curFrom && it.start < to }
+            if (fr.isNotEmpty()) {
+                rows += SumRow("Ostrzeżenia rytmu w treningu (Forma)", "${fr.size}", null, false, "heart", 0xFFFF9500.toInt())
             }
             avg("polar-ekg", "hrv", p.start, p.end)?.let { cur ->
                 val pr = avg("polar-ekg", "hrv", prev.start, prev.end)

@@ -106,6 +106,8 @@ object ExchangeImport {
     const val SRC_ECG = "polar-ekg"
     /** Rytm Snu: nieregularny rytm (podejrzenie AF) z odstępów RR opaski — osobny plik, niezależny od wiatrów. */
     const val SRC_RHYTHM = "rytm-snu-rytm"
+    /** Forma: ostrzeżenia o rytmie serca w treningu (nieregularne RR / tętno ponad maksimum). */
+    const val SRC_FORMA_RHYTHM = "forma-rytm"
 
     /** Źródła epizodów AF: EKG z Polar EKG i nieregularny rytm z opaski w Rytmie Snu. */
     val AF_SOURCES = setOf(SRC_ECG, SRC_RHYTHM)
@@ -115,6 +117,7 @@ object ExchangeImport {
         SRC_KRESKA -> "Kreska" + if (label.isNotBlank()) ": $label" else ""
         SRC_ECG -> "Polar EKG"
         SRC_RHYTHM -> "Rytm Snu (opaska)"
+        SRC_FORMA_RHYTHM -> "Forma (trening)"
         else -> source
     }
 
@@ -154,6 +157,7 @@ object ExchangeImport {
             SRC_NIGHT -> "FF: $n, nocy: ${out.count { it.type == "window" }}"
             SRC_ECG -> "$n epizodów AF"
             SRC_RHYTHM -> "$n epizodów nieregularnego rytmu, nocy z opaską: ${out.count { it.type == "window" }}"
+            SRC_FORMA_RHYTHM -> "$n ostrzeżeń o rytmie w treningach"
             else -> "$n kliknięć, ${out.count { it.type == "day_total" }} dni"
         }
     }
@@ -172,7 +176,7 @@ object ExchangeImport {
             throw IllegalArgumentException("To nie jest plik z Rytmu Snu, Kreski ani Polar EKG")
         }
         val source = j.optString("source").let { if (it == SRC_NIGHT_NEW) SRC_NIGHT else it }
-        if (source !in setOf(SRC_NIGHT, SRC_KRESKA, SRC_ECG, SRC_RHYTHM)) {
+        if (source !in setOf(SRC_NIGHT, SRC_KRESKA, SRC_ECG, SRC_RHYTHM, SRC_FORMA_RHYTHM)) {
             throw IllegalArgumentException(if (source == "doba") "To eksport z Doby" else "Nieznane źródło: $source")
         }
         val label = if (source == SRC_KRESKA) j.optString("counter", "") else ""
