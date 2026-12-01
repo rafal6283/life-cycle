@@ -137,8 +137,11 @@ fun DayScreen(healthNav: () -> Unit = {}, onOpen: (String) -> Unit = {}) {
     var stepGoalTick by remember { mutableStateOf(0) }
     val stepGoal = remember(stepGoalTick) { pl.rafal.lifecycle.util.Prefs(ctx).stepGoal }
     var editStepGoal by remember { mutableStateOf(false) }
-    val goalProgress = remember(goals, weekEntries, now, day) {
-        goals.map { Goals.progress(it, weekEntries, day, now) }
+    val screenDays by remember(day) {
+        LifeApp.instance.db.screen().observe(day.with(java.time.DayOfWeek.MONDAY).toEpochDay(), day.toEpochDay() + 1)
+    }.collectAsState(initial = emptyList())
+    val goalProgress = remember(goals, weekEntries, now, day, screenDays) {
+        goals.map { Goals.progress(it, weekEntries, day, now, Goals.screenMap(screenDays)) }
     }
 
     Box(Modifier.fillMaxSize()) {

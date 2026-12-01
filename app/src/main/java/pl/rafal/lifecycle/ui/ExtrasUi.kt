@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -179,6 +180,7 @@ fun OverrideCard(entry: Entry?, cat: Category?, now: Long, onSwitch: () -> Unit,
 
 @Composable
 fun GoalRow(p: GoalProgress, cat: Category?) {
+    val screenGoal = p.goal.categoryId == Goals.SCREEN
     val color = when {
         p.exceeded -> Color(0xFFFF3B30)
         p.met -> Color(0xFF34C759)
@@ -188,11 +190,15 @@ fun GoalRow(p: GoalProgress, cat: Category?) {
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CategoryBadge(cat, 32.dp)
+        if (screenGoal) {
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Text("📱", fontSize = 20.sp) }
+        } else {
+            CategoryBadge(cat, 32.dp)
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(cat?.name ?: "—", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(if (screenGoal) Goals.SCREEN_NAME else cat?.name ?: "—", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Text(
                     when {
                         p.exceeded -> "przekroczono"
@@ -226,6 +232,10 @@ fun GoalsScreen(onBack: () -> Unit) {
     val today = LocalDate.now()
     val (from, to) = remember(today) { Goals.weekRange(today) }
     val entries by remember(from, to) { repo.entriesIn(from, to) }.collectAsState(initial = emptyList())
+    val screenDays by remember(today) {
+        LifeApp.instance.db.screen().observe(today.with(java.time.DayOfWeek.MONDAY).toEpochDay(), today.toEpochDay() + 1)
+    }.collectAsState(initial = emptyList())
+    val screen = remember(screenDays) { Goals.screenMap(screenDays) }
     val now by rememberNow()
 
     Column(Modifier.fillMaxSize()) {
@@ -237,7 +247,8 @@ fun GoalsScreen(onBack: () -> Unit) {
                 Icon(Icons.Filled.Flag, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Ustaw cele, np. „co najmniej 7 h snu dziennie”, „najwyżej 45 h pracy w tygodniu” albo „3× siłownia w tygodniu”.",
+                    "Ustaw cele, np. „co najmniej 7 h snu dziennie”, „najwyżej 45 h pracy w tygodniu”, „3× siłownia w tygodniu” " +
+                        "albo „najwyżej 2 h przed ekranem dziennie”.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -248,7 +259,7 @@ fun GoalsScreen(onBack: () -> Unit) {
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             items(goals, key = { it.id }) { g ->
                 Box(Modifier.clickable { editing = g }) {
-                    GoalRow(Goals.progress(g, entries, today, now), catMap[g.categoryId])
+                    GoalRow(Goals.progress(g, entries, today, now, screen), catMap[g.categoryId])
                 }
             }
         }
@@ -293,6 +304,9 @@ private fun GoalEditorDialog(goal: Goal?, categories: List<Category>, onDismiss:
                 Spacer(Modifier.height(12.dp))
                 Text("Kategoria", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(8.dp))
+                FilterChip(catId == Goals.SCREEN, { catId = Goals.SCREEN; if (goal == null) { type = GoalType.MAX; minutes = 120f } },
+                    { Text("📱 " + Goals.SCREEN_NAME) })
+                Spacer(Modifier.height(4.dp))
                 CategoryPicker(categories.filter { it.kind != Kind.UNKNOWN }, catId) { catId = it }
                 Spacer(Modifier.height(16.dp))
                 Text("Rodzaj", style = MaterialTheme.typography.labelLarge)

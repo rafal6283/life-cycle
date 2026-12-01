@@ -45,6 +45,17 @@ data class GoalProgress(
 }
 
 object Goals {
+    /** Cel „czas przed ekranem” (z ekranu Cyfrowej równowagi) zamiast kategorii. */
+    const val SCREEN = -10L
+    const val SCREEN_NAME = "Czas przed ekranem"
+
+    fun name(g: Goal, cats: Map<Long, pl.rafal.lifecycle.data.Category>): String? =
+        if (g.categoryId == SCREEN) SCREEN_NAME else cats[g.categoryId]?.name
+
+    /** Dzień → czas przed ekranem (ms) z wierszy ScreenDay. */
+    fun screenMap(days: List<pl.rafal.lifecycle.data.ScreenDay>): Map<LocalDate, Long> =
+        days.associate { LocalDate.ofEpochDay(it.day) to it.screenMs }
+
     fun describe(g: Goal): String = when (g.type) {
         GoalType.MIN -> "co najmniej ${Fmt.duration(g.minutes * 60_000L)} " + per(g)
         GoalType.MAX -> "najwyżej ${Fmt.duration(g.minutes * 60_000L)} " + per(g)
@@ -57,22 +68,20 @@ object Goals {
     fun weekRange(today: LocalDate): Pair<Long, Long> =
         Fmt.dayStart(today.with(DayOfWeek.MONDAY)) to Fmt.dayStart(today.plusDays(1))
 
-    fun progress(g: Goal, entries: List<Entry>, today: LocalDate, now: Long): GoalProgress {
+    fun progress(
+        g: Goal, entries: List<Entry>, today: LocalDate, now: Long, screen: Map<LocalDate, Long> = emptyMap(),
+    ): GoalProgress {
         val monday = today.with(DayOfWeek.MONDAY)
         val week = generateSequence(monday) { it.plusDays(1) }.takeWhile { it <= today }.toList()
+        fun dayVal(d: LocalDate): Long =
+            if (g.categoryId == SCREEN) screen[d] ?: 0L else Timeline.dayTotals(entries, d, now)[g.categoryId] ?: 0L
         return when {
             g.type == GoalType.COUNT -> {
-                val days = week.count { d ->
-                    (Timeline.dayTotals(entries, d, now)[g.categoryId] ?: 0L) >= g.minutes * 60_000L
-                }.toLong()
+                val days = week.count { d -> dayVal(d) >= g.minutes * 60_000L }.toLong()
                 GoalProgress(g, days, g.count.toLong(), days >= g.count, false)
             }
             else -> {
-                val v = if (g.period == GoalPeriod.DAY) {
-                    Timeline.dayTotals(entries, today, now)[g.categoryId] ?: 0L
-                } else {
-                    week.sumOf { Timeline.dayTotals(entries, it, now)[g.categoryId] ?: 0L }
-                }
+                val v = if (g.period == GoalPeriod.DAY) dayVal(today) else week.sumOf { dayVal(it) }
                 val target = g.minutes * 60_000L
                 if (g.type == GoalType.MIN) GoalProgress(g, v, target, v >= target, false)
                 else GoalProgress(g, v, target, v <= target, v > target)
@@ -99,12 +108,13 @@ object GoalChecker {
         val (from, to) = Goals.weekRange(today)
         val entries = app.repo.getRange(from, to)
         val cats = app.db.categories().getAll().associateBy { it.id }
+        val screen = Goals.screenMap(app.db.screen().range(today.with(DayOfWeek.MONDAY).toEpochDay(), today.toEpochDay() + 1))
         val hour = LocalDateTime.now().hour
         val weekKey = today.with(DayOfWeek.MONDAY).toEpochDay()
 
         for (g in goals) {
-            val p = Goals.progress(g, entries, today, now)
-            val name = cats[g.categoryId]?.name ?: continue
+            val p = Goals.progress(g, entries, today, now, screen)
+            val name = Goals.name(g, cats) ?: continue
             val periodKey = if (g.period == GoalPeriod.DAY && g.type != GoalType.COUNT) today.toEpochDay() else weekKey
             when (g.type) {
                 GoalType.MAX -> if (p.exceeded) {
